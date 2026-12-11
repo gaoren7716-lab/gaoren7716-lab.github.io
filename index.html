@@ -87,6 +87,10 @@
   .feed .ft{flex:1;min-width:0;font-size:13.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .feed .fm{font-size:11px;color:var(--dim2);white-space:nowrap}
 
+  .home-nav{display:flex;gap:10px;justify-content:center;margin-top:26px;flex-wrap:wrap}
+  .home-nav button{background:var(--surface);border:1px solid var(--border);color:var(--txt);font-size:13px;border-radius:10px;padding:10px 18px;transition:.18s}
+  .home-nav button:hover{border-color:var(--acc);color:#b9d0ff}
+
   .toolbar{position:sticky;top:0;z-index:15;background:rgba(11,13,18,.88);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);padding:14px 0 10px;margin-top:22px;border-bottom:1px solid transparent;transition:border-color .2s;display:none}
   .toolbar.show{display:block}
   .toolbar.stuck{border-color:var(--border)}
@@ -158,17 +162,15 @@
 <div class="wrap">
   <header>
     <div class="logo"><i>📦</i><span>盘库</span></div>
-    <div class="hdr-right"><span class="dot"></span><span id="liveText">持续收录中</span></div>
+    <div class="hdr-right"><span class="dot"></span></div>
   </header>
 
   <section class="hero" id="heroSec">
     <h1>全网网盘资源 <em>一搜即得</em></h1>
-    <p>聚合 <b id="heroCount">—</b> 条资源 · 夸克 / 百度 / 阿里 / 迅雷 / UC · 即搜即存</p>
     <div class="trust">
       <span>主流网盘全覆盖</span>
-      <span>链接有效性检测</span>
-      <span>真免费无广告</span>
       <span>秒速转存</span>
+      <span>真免费无广告</span>
     </div>
 
     <div class="search-wrap">
@@ -180,24 +182,16 @@
       </form>
     </div>
 
-    <div class="hot" id="hotBox">
-      <span class="hot-label">🔥 热搜</span>
-      <span class="hot-tag" data-kw="三体">三体</span>
-      <span class="hot-tag" data-kw="明朝那些事儿">明朝那些事儿</span>
-      <span class="hot-tag" data-kw="庆余年">庆余年</span>
-      <span class="hot-tag" data-kw="考研">考研</span>
-      <span class="hot-tag" data-kw="短剧">短剧</span>
-      <span class="hot-tag" data-kw="学习">学习</span>
-    </div>
   </section>
 
-  <div class="notice" id="notice">
-    <i>💡</i>
-    <div>点击「保存到网盘」→ 登录夸克（手机号注册即可）→ 一键转存到自己网盘，永久在线看。手机端体验最佳，新用户注册即得 <b>1TB</b> 起步空间。<a class="promo" id="promo" href="#" target="_blank">没有夸克？手机注册领 1TB →</a></div>
+  <div class="home-nav" id="homeNav">
+    <button data-sec="cats">📚 分类找资源</button>
+    <button data-sec="rank">🔥 热搜榜</button>
+    <button data-sec="feed">🆕 最近收录</button>
   </div>
 
-  <!-- 首页板块（浏览模式） -->
-  <div id="homeSecs">
+  <!-- 首页板块（点击上方按钮展开） -->
+  <div id="homeSecs" style="display:none">
     <div class="sec">
       <div class="sec-t">📚 按需求找资料</div>
       <div class="cat-grid" id="catGrid"></div>
@@ -227,8 +221,8 @@
   <div class="list" id="list" style="display:none"></div>
 
   <footer>
-    资源来自公开网络分享，仅供学习交流，请在 24 小时内删除。<br>
-    本站不存储任何文件 · Powered by Cloudflare Workers + GitHub Pages
+    点击「保存到网盘」→ 登录夸克 → 一键转存到自己网盘 · 新用户注册送 1TB <a id="promo" href="#" target="_blank" style="display:none;color:var(--acc)">📱 没有夸克？注册领 1TB</a><br>
+    仅供学习交流 · 本站不存储任何文件 · Powered by Cloudflare + GitHub Pages
   </footer>
 </div>
 <div class="toast" id="toast"></div>
@@ -277,20 +271,17 @@ function toast(msg){
 /* ============ 视图切换 ============ */
 function showHome(){
   MODE = 'browse'; CAT = null;
-  $('homeSecs').style.display = '';
+  $('homeSecs').style.display = 'none';
+  $('homeNav').style.display = '';
   $('toolbar').classList.remove('show');
   $('list').style.display = 'none';
-  $('notice').classList.remove('hide');
-  $('hotBox').style.display = '';
-  renderHome();
 }
 
 function showResults(crumbTitle){
   $('homeSecs').style.display = 'none';
+  $('homeNav').style.display = 'none';
   $('toolbar').classList.add('show');
   $('list').style.display = '';
-  $('notice').classList.add('hide');
-  $('hotBox').style.display = 'none';
   $('crumbTitle').textContent = crumbTitle;
   window.scrollTo({top: $('toolbar').offsetTop - 10, behavior:'smooth'});
 }
@@ -299,13 +290,18 @@ function backToBrowse(){ showHome(); }
 
 /* ============ 初始化 ============ */
 async function init(){
-  if (PROMO_URL){ const a=$('promo'); a.href=PROMO_URL; a.classList.add('show'); }
+  if (PROMO_URL){ const a=$('promo'); a.href=PROMO_URL; a.style.display='inline'; }
   await Promise.all([loadSnapshot(), loadVerified()]);
   buildCatGrid(); buildRank(); buildFeed();
 
-  $('hotBox').querySelectorAll('.hot-tag').forEach(tag => {
-    tag.onclick = () => { $('q').value = tag.dataset.kw; $('clearBtn').classList.add('show'); doSearch(); };
+  $('homeNav').querySelectorAll('button').forEach(b => {
+    b.onclick = () => {
+      $('homeSecs').style.display = 'block';
+      const sec = {cats:'catGrid', rank:'rank', feed:'feed'}[b.dataset.sec];
+      document.getElementById(sec).scrollIntoView({behavior:'smooth', block:'start'});
+    };
   });
+
   const qEl = $('q');
   let timer = null;
   qEl.addEventListener('input', () => {
@@ -326,7 +322,6 @@ async function init(){
     $('toolbar').classList.toggle('stuck', window.scrollY > 120);
   }, {passive:true});
 
-  $('liveText').textContent = SNAPSHOT.length ? `已收录 ${SNAPSHOT.length} 条` : '持续收录中';
 }
 
 async function loadSnapshot(){
@@ -336,8 +331,6 @@ async function loadSnapshot(){
     if (text.charCodeAt(0) === 0xFEFF) text = text.slice(1);
     const j = JSON.parse(text), payload = j.data || j;
     SNAPSHOT = (payload.resources || []).map(r => ({...r, mine: verifiedSet.has(r.url)}));
-    $('heroCount').textContent = (payload.count || SNAPSHOT.length).toLocaleString();
-    $('liveText').textContent = payload.updated_at ? '更新于 ' + new Date(payload.updated_at).toLocaleDateString('zh-CN') : '持续收录中';
   }catch(e){ SNAPSHOT = []; }
 }
 
