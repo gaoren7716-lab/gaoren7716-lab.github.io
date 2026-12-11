@@ -379,7 +379,7 @@ function enterCategory(name){
 async function buildRank(){
   const box = $('rank');
   try{
-    const r = await fetch(WORKER_API + '/api/hot', {signal: AbortSignal.timeout(15000)});
+    const r = await fetch(WORKER_API + '/api/index/hot', {signal: AbortSignal.timeout(15000)});
     const j = await r.json();
     const hot = j.data?.hot || [];
     if (hot.length === 0) throw 0;
